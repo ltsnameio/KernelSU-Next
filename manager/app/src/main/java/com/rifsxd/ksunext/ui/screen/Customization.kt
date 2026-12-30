@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.rifsxd.ksunext.ui.component.AppTopBar
+import com.rifsxd.ksunext.ui.component.ExpressiveSnackbarHost
 import com.rifsxd.ksunext.ui.component.stackShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -48,7 +49,6 @@ import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SwitchItem
 import com.rifsxd.ksunext.ui.util.refreshActivity
-import com.rifsxd.ksunext.ui.util.LocalSnackbarHost
 import com.rifsxd.ksunext.ui.util.LocaleHelper
 
 /**
@@ -69,7 +69,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
             threshold = 30f
         )
     } else null
-    val snackBarHost = LocalSnackbarHost.current
+    val snackBarHost = remember { SnackbarHostState() }
 
     val isManager = Natives.isManager
     val ksuVersion = if (isManager) Natives.version else null
@@ -109,7 +109,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 scrollBehavior = scrollBehavior
             )
         },
-        snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
+        snackbarHost = { ExpressiveSnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { paddingValues ->
     
@@ -195,25 +195,12 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 title = stringResource(id = R.string.settings_navbar),
                 summary = stringResource(id = R.string.settings_navbar_summary),
                 checked = enableNavBar,
-                shape = stackShape()
+                shape = stackShape(isLast = true)
             ) { checked ->
                 activity?.setNavBarEnabled(checked)
                 enableNavBar = checked
             }
 
-            var enableStartupAnimation by rememberSaveable {
-                mutableStateOf(prefs.getBoolean("enable_startup_animation", true))
-            }
-            SwitchItem(
-                icon = Icons.Filled.Animation,
-                title = stringResource(id = R.string.settings_startup_animation),
-                summary = stringResource(id = R.string.settings_startup_animation_summary),
-                checked = enableStartupAnimation,
-                shape = stackShape(isLast = true)
-            ) { checked ->
-                prefs.edit { putBoolean("enable_startup_animation", checked) }
-                enableStartupAnimation = checked
-            }
         }
     }
 
