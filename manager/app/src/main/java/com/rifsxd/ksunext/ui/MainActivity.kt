@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -532,7 +533,7 @@ private fun BottomBar(
             HorizontalFloatingToolbar(
                 expanded = true,
                 modifier = Modifier.width(minOf(screenWidth - horizontalScreenPadding * 2, 420.dp)),
-                contentPadding = PaddingValues(4.dp),
+                contentPadding = PaddingValues(6.dp),
                 expandedShadowElevation = 3.dp
             ) {
                 Row(
@@ -572,14 +573,15 @@ private fun BottomBar(
                                     }
                                 }
                             )
-                        }
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     visibleDestinations.forEachIndexed { index, destination ->
                         val isSelected = index == (if (isDraggingPill) dragTargetIndex else effectiveSelectedIndex)
                         val label = stringResource(destination.label)
                         val weight by animateFloatAsState(
                             targetValue = if (isSelected) 2.2f else 1f,
-                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                            animationSpec = tween(durationMillis = 300),
                             label = "navigationItemWidth"
                         )
                         val containerColor by animateColorAsState(

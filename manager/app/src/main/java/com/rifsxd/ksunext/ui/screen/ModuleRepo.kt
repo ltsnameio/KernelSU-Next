@@ -5,6 +5,7 @@ import com.rifsxd.ksunext.ui.navigation.*
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -181,17 +182,25 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
     var sortStarsLowToHigh by remember { mutableStateOf(prefs.getBoolean("module_sort_stars_low_to_high", false)) }
     var sortStarsHighToLow by remember { mutableStateOf(prefs.getBoolean("module_sort_stars_high_to_low", false)) }
 
-    if (LocalNavigationTabActive.current) {
-        DownloadListener(context) { uri ->
-            downloadedUri = uri
-            downloadingModuleName = null
-            navigator.navigate(
-                FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
-            )
-        }
+    val onModuleDownloaded: (Uri) -> Unit = { uri ->
+        downloadedUri = uri
+        downloadingModuleName = null
+        navigator.navigate(
+            FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
+        )
     }
 
-    suspend fun fetchModuleReposFromJson(jsonUrl: String): List<ModuleRepo> {
+    if (LocalNavigationTabActive.current) {
+        DownloadListener(
+            context,
+            onFailure = {
+                downloadingModuleName = null
+            },
+            onDownloaded = onModuleDownloaded
+        )
+    }
+
+    suspend fun fetchModuleReposFromJson(jsonUrl: String): List<ModuleRepo>? {
         return withContext(Dispatchers.IO) {
             try {
                 val conn = URL(jsonUrl).openConnection() as java.net.HttpURLConnection
@@ -220,7 +229,7 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                 throw e
             } catch (e: Exception) {
                 e.printStackTrace()
-                emptyList()
+                null
             }
         }
     }
@@ -230,11 +239,11 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
             if (!keepContent) moduleState = ModuleRepoState.Loading
             // Fetch all repo JSONs in parallel then merge
             val effectiveUrls = if (nonFreeEnabled) jsonUrls + NON_FREE_JSON_URL else jsonUrls
-            val allModules = withContext(Dispatchers.IO) {
+            val repoResults = withContext(Dispatchers.IO) {
                 effectiveUrls.map { url -> async { fetchModuleReposFromJson(url) } }
                     .awaitAll()
-                    .flatten()
             }
+            val allModules = repoResults.filterNotNull().flatten()
 
             // Deduplicate by (name + repoUrl), keep first occurrence
             val seen = mutableSetOf<String>()
@@ -243,7 +252,11 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                 .filter { module -> seen.add("${module.name}||${module.repoUrl}") }
 
             if (visibleModules.isEmpty()) {
-                moduleState = ModuleRepoState.Error(context.getString(R.string.repo_no_modules))
+                moduleState = if (repoResults.any { it == null }) {
+                    ModuleRepoState.Error(context.getString(R.string.unknown_error))
+                } else {
+                    ModuleRepoState.Success(emptyList())
+                }
                 return
             }
 
@@ -665,6 +678,20 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + navBarPadding),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        if (sortedModules.isEmpty()) {
+                            item {
+                                Box(
+                                    modifier = Modifier.fillParentMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.module_list_empty),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                         itemsIndexed(sortedModules) { index, module ->
                             val isThisModuleDownloading = downloadingModuleName == module.name
 
@@ -689,6 +716,14 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                                     context.startActivity(intent)
                                 },
                                 onDownload = { selectedModule ->
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            R.string.module_start_downloading,
+                                            selectedModule.name
+                                        ),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                     downloadingModuleName = selectedModule.name
                                     scope.launch {
                                         try {
@@ -710,24 +745,16 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                     }
                 }
                 is ModuleRepoState.Error -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.error_loading_modules),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Button(
-                                shapes = ButtonDefaults.shapes(),
-                                onClick = { requestLoad() },
-                                modifier = Modifier.padding(top = 16.dp)
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillParentMaxSize().padding(16.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(stringResource(R.string.retry))
+                                Text(
+                                    text = stringResource(R.string.error_loading_modules),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                             }
                         }
                     }

@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.material3.ListItemDefaults
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.ui.component.LabelItem
 import com.rifsxd.ksunext.ui.component.LabelItemDefaults
 import com.rifsxd.ksunext.ksuApp
@@ -173,12 +174,25 @@ fun SuperUserScreen(navigator: DestinationsNavigator, viewModel: SuperUserViewMo
                 )
             ) {
                 val apps = viewModel.appList.filter { it.displayIdentifier != ksuApp.packageName }
-                itemsIndexed(
-                    apps,
-                    key = { _, app -> app.displayIdentifier + app.uid }
-                ) { index, app ->
-                    AppItem(app, stackShape(index, apps.size)) {
-                        navigator.navigate(AppProfileScreenDestination(app))
+                if (apps.isEmpty() && !viewModel.isRefreshing) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillParentMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.superuser_empty)
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        apps,
+                        key = { _, app -> app.displayIdentifier + app.uid }
+                    ) { index, app ->
+                        AppItem(app, stackShape(index, apps.size)) {
+                            navigator.navigate(AppProfileScreenDestination(app))
+                        }
                     }
                 }
             }
@@ -208,7 +222,7 @@ private fun AppItem(
             .clip(shape)
             .clickable(onClick = onClickListener)
     ) {
-        ListItem(
+        CenteredListItem(
             modifier = Modifier.fillMaxWidth(),
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent,

@@ -9,12 +9,15 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -50,13 +53,19 @@ fun Color.blend(other: Color, ratio: Float): Color {
 
 private fun ColorScheme.toAmoled() = copy(
     background = AMOLED_BLACK,
-    surface = AMOLED_BLACK,
-    surfaceVariant = surfaceVariant.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainer = surfaceContainer.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainerLow = surfaceContainerLow.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainerLowest = surfaceContainerLowest.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainerHigh = surfaceContainerHigh.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainerHighest = surfaceContainerHighest.blend(AMOLED_BLACK, 0.6f)
+    surface = surface.blend(AMOLED_BLACK, 0.5f),
+    surfaceVariant = surfaceVariant.blend(AMOLED_BLACK, 0.5f),
+    surfaceDim = surfaceDim.blend(AMOLED_BLACK, 0.5f),
+    surfaceBright = surfaceBright.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainerLowest = surfaceContainerLowest.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainerLow = surfaceContainerLow.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainer = surfaceContainer.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainerHigh = surfaceContainerHigh.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainerHighest = surfaceContainerHighest.blend(AMOLED_BLACK, 0.5f),
+    primaryContainer = primaryContainer.blend(AMOLED_BLACK, 0.5f),
+    secondaryContainer = secondaryContainer.blend(AMOLED_BLACK, 0.5f),
+    tertiaryContainer = tertiaryContainer.blend(AMOLED_BLACK, 0.5f),
+    errorContainer = errorContainer.blend(AMOLED_BLACK, 0.5f)
 )
 
 // The one easing shared by the theme and language fades
@@ -149,24 +158,20 @@ fun KernelSUTheme(
     amoledMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val density = LocalDensity.current
+    val scaledDensity = remember(density, ThemeSettings.uiScale) {
+        Density(
+            density = density.density * ThemeSettings.uiScale,
+            fontScale = density.fontScale
+        )
+    }
     val baseScheme = baseColorScheme(
         ThemeSettings.seedColor, ThemeSettings.paletteStyle, darkTheme, dynamicColor
     )
 
     val colorScheme = when {
         baseScheme != null -> if (amoledMode && darkTheme) baseScheme.toAmoled() else baseScheme
-        amoledMode && darkTheme -> {
-            DarkColorScheme.copy(
-                background = AMOLED_BLACK,
-                surface = AMOLED_BLACK,
-                surfaceVariant = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainer = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainerLow = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainerLowest = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainerHigh = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainerHighest = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-            )
-        }
+        amoledMode && darkTheme -> DarkColorScheme.toAmoled()
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
@@ -175,12 +180,14 @@ fun KernelSUTheme(
         darkMode = darkTheme
     )
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme.animated(),
-        shapes = ExpressiveShapes,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme.animated(),
+            shapes = ExpressiveShapes,
+            typography = Typography,
+            content = content
+        )
+    }
 }
 
 @Composable

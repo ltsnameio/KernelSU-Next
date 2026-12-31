@@ -611,7 +611,7 @@ private fun SecurityCard(
         }
 
         if (isGkiKernel) {
-            ListItem(
+            CenteredListItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(SettingsGroupMiddleShape)
@@ -631,7 +631,7 @@ private fun SecurityCard(
             )
         }
 
-        ListItem(
+        CenteredListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SettingsGroupMiddleShape)
@@ -650,7 +650,7 @@ private fun SecurityCard(
             }
         )
 
-        ListItem(
+        CenteredListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SettingsGroupMiddleShape)
@@ -667,7 +667,7 @@ private fun SecurityCard(
         )
 
         val showUninstall = Natives.isLkmMode && !Natives.isLateLoadMode
-        ListItem(
+        CenteredListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(if (showUninstall) SettingsGroupMiddleShape else SettingsGroupBottomShape)
@@ -843,24 +843,12 @@ private fun AppSettingsCard(
             }
         }
 
-        ListItem(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(SettingsGroupMiddleShape)
-                .toggleable(
-                    value = requireBiometric,
-                    role = Role.Switch,
-                    onValueChange = onRequireBiometricChange
-                ),
-            colors = switchItemColors(checked = requireBiometric),
-            leadingContent = { Icon(Icons.Filled.Lock, null) },
-            headlineContent = {
-                Text(
-                    text = stringResource(R.string.settings_app_lock),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            },
+        SwitchItem(
+            icon = Icons.Filled.Lock,
+            title = stringResource(R.string.settings_app_lock),
+            checked = requireBiometric,
+            modifier = Modifier.fillMaxWidth(),
+            shape = SettingsGroupMiddleShape,
             supportingContent = {
                 Column(modifier = Modifier.animateContentSize()) {
                     Text(stringResource(R.string.settings_app_lock_summary))
@@ -899,16 +887,11 @@ private fun AppSettingsCard(
                     }
                 }
             },
-            trailingContent = {
-                ExpressiveSwitch(
-                    checked = requireBiometric,
-                    onCheckedChange = onRequireBiometricChange
-                )
-            }
+            onCheckedChange = onRequireBiometricChange
         )
 
 
-        ListItem(
+        CenteredListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SettingsGroupMiddleShape)
@@ -926,7 +909,7 @@ private fun AppSettingsCard(
 
         var showBottomsheet by remember { mutableStateOf(false) }
 
-        ListItem(
+        CenteredListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SettingsGroupMiddleShape)
@@ -983,7 +966,7 @@ private fun AppSettingsCard(
             )
         }
 
-        ListItem(
+        CenteredListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SettingsGroupBottomShape)
@@ -1104,7 +1087,7 @@ fun UninstallItem(
         }
     }
     val uninstall = stringResource(id = R.string.settings_uninstall)
-    ListItem(
+    CenteredListItem(
         modifier = modifier.clickable { uninstallDialog.show() },
         colors = switchItemColors(checked = false),
         leadingContent = { Icon(Icons.Filled.Delete, uninstall) },
@@ -1165,7 +1148,7 @@ fun rememberUninstallDialog(onSelected: (UninstallType) -> Unit): DialogHandle {
                 ) {
                     options.forEachIndexed { index, option ->
                         val selected = selection == option
-                        ListItem(
+                        CenteredListItem(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(stackShape(index, options.size))
