@@ -1,6 +1,11 @@
 package com.rifsxd.ksunext.ui.navigation
 
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -41,6 +46,8 @@ import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.rifsxd.ksunext.ui.screen.*
 import com.rifsxd.ksunext.ui.screen.sulog.SulogScreen
+import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
+import com.rifsxd.ksunext.ui.viewmodel.SuperUserViewModel
 import kotlinx.coroutines.flow.drop
 
 private const val DESTINATION_METADATA = "app.destination"
@@ -88,18 +95,28 @@ internal class PageNavigationEventDispatcher(parent: NavigationEventDispatcher, 
 private fun navigationTransition(
     initial: Scene<NavigationEntry>,
     target: Scene<NavigationEntry>,
-    isPop: Boolean,
     layoutDirection: LayoutDirection,
+    spatialSpec: FiniteAnimationSpec<Float>,
+    effectsSpec: FiniteAnimationSpec<Float>,
 ): ContentTransform {
     val initialDestination = initial.entries.last().metadata[DESTINATION_METADATA]
     val targetDestination = target.entries.last().metadata[DESTINATION_METADATA]
     val initialIndex = BottomBarDestination.entries.indexOfFirst { it.direction == initialDestination }
     val targetIndex = BottomBarDestination.entries.indexOfFirst { it.direction == targetDestination }
+    if (initialIndex < 0 || targetIndex < 0) {
+        return (
+            fadeIn(animationSpec = effectsSpec) +
+                scaleIn(initialScale = 0.94f, animationSpec = spatialSpec)
+            ) togetherWith (
+            fadeOut(animationSpec = effectsSpec) +
+                scaleOut(targetScale = 0.98f, animationSpec = spatialSpec)
+            )
+    }
+
     val direction = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
     val sign = when {
-        initialIndex >= 0 && targetIndex >= 0 -> if (targetIndex > initialIndex) 1 else -1
-        isPop || targetIndex >= 0 -> -1
-        else -> 1
+        targetIndex > initialIndex -> 1
+        else -> -1
     } * direction
     return slideInHorizontally(initialOffsetX = { it * sign }, animationSpec = tween(300)) togetherWith
         slideOutHorizontally(targetOffsetX = { -it * sign }, animationSpec = tween(300))
@@ -109,17 +126,23 @@ private fun navigationTransition(
 @Composable
 fun AppNavDisplay(
     navigator: DestinationsNavigator,
+    superUserViewModel: SuperUserViewModel,
+    moduleViewModel: ModuleViewModel,
     visibleDestinations: List<BottomBarDestination>,
     onPagePreviewChanged: (AppDestination?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val haptic = LocalHapticFeedback.current
+    val detailSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val detailEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val onPreviewChanged by rememberUpdatedState(onPagePreviewChanged)
     val scopedNavigators = remember(navigator) {
         navigator.stacks.indices.map(navigator::forTab)
     }
-    val entryProviders: List<(NavigationEntry) -> NavEntry<NavigationEntry>> = remember(navigator) {
+    val entryProviders: List<(NavigationEntry) -> NavEntry<NavigationEntry>> = remember(
+        navigator, superUserViewModel, moduleViewModel
+    ) {
         scopedNavigators.map { scopedNavigator ->
             { entry ->
                 NavEntry(
@@ -129,8 +152,8 @@ fun AppNavDisplay(
                 ) {
                     when (val destination = entry.destination) {
                         HomeScreenDestination -> HomeScreen(scopedNavigator)
-                        SuperUserScreenDestination -> SuperUserScreen(scopedNavigator)
-                        ModuleScreenDestination -> ModuleScreen(scopedNavigator)
+                        SuperUserScreenDestination -> SuperUserScreen(scopedNavigator, superUserViewModel)
+                        ModuleScreenDestination -> ModuleScreen(scopedNavigator, moduleViewModel)
                         SettingScreenDestination -> SettingScreen(scopedNavigator)
                         InstallScreenDestination -> InstallScreen(scopedNavigator)
                         ModuleRepoScreenDestination -> ModuleRepoScreen(scopedNavigator)
@@ -178,12 +201,16 @@ fun AppNavDisplay(
     }
     val pagerAnimation = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     var syncingPager by remember { mutableStateOf(false) }
+    val shortcutNavigationVersion = navigator.shortcutNavigationVersion
+    var lastShortcutNavigationVersion by remember { mutableStateOf(shortcutNavigationVersion) }
 
-    LaunchedEffect(selectedPage, pagerState, pagerAnimation) {
+    LaunchedEffect(selectedPage, pagerState, pagerAnimation, shortcutNavigationVersion) {
+        val fromShortcut = shortcutNavigationVersion != lastShortcutNavigationVersion
+        lastShortcutNavigationVersion = shortcutNavigationVersion
         if (selectedPage >= 0 && pagerState.settledPage != selectedPage) {
             syncingPager = true
             try {
-                if (navigator.isSwipeEnabled) {
+                if (navigator.isSwipeEnabled && !fromShortcut) {
                     val layout = pagerState.layoutInfo
                     val pages = selectedPage - pagerState.currentPage - pagerState.currentPageOffsetFraction
                     pagerState.animateScrollBy(pages * (layout.pageSize + layout.pageSpacing), pagerAnimation)
@@ -230,9 +257,21 @@ fun AppNavDisplay(
             entries = rememberTabEntries(0) + rememberTabEntries(navigator.currentTab),
             onBack = { navigator.popBackStack() },
             modifier = modifier,
-            transitionSpec = { navigationTransition(initialState, targetState, false, layoutDirection) },
-            popTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
-            predictivePopTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
+            transitionSpec = {
+                navigationTransition(
+                    initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
+                )
+            },
+            popTransitionSpec = {
+                navigationTransition(
+                    initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
+                )
+            },
+            predictivePopTransitionSpec = {
+                navigationTransition(
+                    initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
+                )
+            },
         )
     } else {
         HorizontalPager(
@@ -264,9 +303,21 @@ fun AppNavDisplay(
                         entries = entries,
                         onBack = { scopedNavigators[tab].popBackStack() },
                         modifier = Modifier.fillMaxSize(),
-                        transitionSpec = { navigationTransition(initialState, targetState, false, layoutDirection) },
-                        popTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
-                        predictivePopTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
+                        transitionSpec = {
+                            navigationTransition(
+                                initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
+                            )
+                        },
+                        popTransitionSpec = {
+                            navigationTransition(
+                                initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
+                            )
+                        },
+                        predictivePopTransitionSpec = {
+                            navigationTransition(
+                                initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
+                            )
+                        },
                     )
                 }
             }
